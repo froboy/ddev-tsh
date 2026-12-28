@@ -54,6 +54,21 @@ As always, after install or modifying any config, run:
 
 ## Advanced Customization
 
+### SSH agent
+
+By default, this add-on sets `TELEPORT_ADD_KEYS_TO_AGENT=no`, so `tsh` does not load its keys into your SSH agent. Some agents, such as 1Password's, refuse new keys, which makes `tsh` fail with `failed to add one or more keys to the agent`. `tsh` still uses the keys in its own directory.
+
+If your workflow relies on Teleport keys being in the agent, set it back to `auto` (the `tsh` default) and restart:
+
+```shell
+ ddev dotenv set .ddev/.env.web --teleport-add-keys-to-agent=auto
+ ddev restart
+```
+
+If `TELEPORT_ADD_KEYS_TO_AGENT` is exported in your host shell when the project starts, that value replaces the `no` default. A value in `.ddev/.env.web` takes precedence over both. Setting it under `web_environment` in `.ddev/config.yaml` or `.ddev/config.local.yaml` has no effect, because this add-on's own entry replaces it.
+
+### Drush aliases
+
 If you are using drush aliases, you will want to set up a drush alias using `kubectl` to connect to your Teleport cluster. 
 
 For example, in `drush/sites/example.site.yml`:

@@ -74,6 +74,27 @@ teardown() {
   health_checks
 }
 
+@test "tsh does not add keys to the SSH agent unless configured to" {
+  set -eu -o pipefail
+  # A value in the host shell would replace the default.
+  unset TELEPORT_ADD_KEYS_TO_AGENT
+  run ddev add-on get "${DIR}"
+  assert_success
+  run ddev restart -y
+  assert_success
+  run ddev exec printenv TELEPORT_ADD_KEYS_TO_AGENT
+  assert_success
+  assert_output "no"
+
+  run ddev dotenv set .ddev/.env.web --teleport-add-keys-to-agent=auto
+  assert_success
+  run ddev restart -y
+  assert_success
+  run ddev exec printenv TELEPORT_ADD_KEYS_TO_AGENT
+  assert_success
+  assert_output "auto"
+}
+
 # bats test_tags=release
 @test "install from release" {
   set -eu -o pipefail
