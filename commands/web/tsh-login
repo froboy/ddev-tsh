@@ -59,12 +59,19 @@ if [ "${DDEV_TSH_SKIP_LOGIN:-0}" != "1" ]; then
   tsh login --proxy=${TELEPORT_PROXY} --user=${TELEPORT_USER} ${TELEPORT_CLUSTER}
 fi
 
+# The client version is only matched to the proxy when the image is built, so
+# warn if the proxy has changed since. This must never block the login.
+tsh_versions="$(tsh version 2>/dev/null || true)"
+client_major="$(echo "$tsh_versions" | sed -nE 's/^Teleport ([A-Za-z]+ )?v([0-9]+)\..*/\2/p')"
+proxy_major="$(echo "$tsh_versions" | sed -nE 's/^Proxy version: v?([0-9]+)\..*/\1/p')"
+if [ -n "$client_major" ] && [ -n "$proxy_major" ] && [ "$client_major" != "$proxy_major" ]; then
+  echo "WARNING: The tsh client is v${client_major}, but the Teleport proxy is v${proxy_major}." >&2
+  echo "Run 'ddev utility rebuild' to match them. If TELEPORT_VERSION is set, update or remove it first." >&2
+fi
+
 tsh kube login "$KUBE_CLUSTER_VALUE"
 
-kubectl version | grep "Server Version" >/dev/null 2>&1
-kubestatus=$?
-
-if [ ${kubestatus} -eq 0 ]; then
+if kubectl version | grep "Server Version" >/dev/null 2>&1; then
   echo "Successfully logged in to Teleport and Kubernetes cluster ($KUBE_CLUSTER_VALUE)."
 else
   echo "Failed to log in to Teleport or Kubernetes cluster ($KUBE_CLUSTER_VALUE)."
