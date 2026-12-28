@@ -46,6 +46,13 @@ setup() {
   assert_success
 }
 
+# The add-on needs TELEPORT_BASE to install without prompting, but the example
+# proxy does not exist, so clear it before building the image.
+clear_teleport_base() {
+  run ddev dotenv set .ddev/.env.web --teleport-base=
+  assert_success
+}
+
 health_checks() {
   run ddev exec tsh version
   assert_success
@@ -69,6 +76,7 @@ teardown() {
   echo "# ddev add-on get ${DIR} with project ${PROJNAME} in $(pwd)" >&3
   run ddev add-on get "${DIR}"
   assert_success
+  clear_teleport_base
   run ddev restart -y
   assert_success
   health_checks
@@ -80,6 +88,7 @@ teardown() {
   unset TELEPORT_ADD_KEYS_TO_AGENT
   run ddev add-on get "${DIR}"
   assert_success
+  clear_teleport_base
   run ddev restart -y
   assert_success
   run ddev exec printenv TELEPORT_ADD_KEYS_TO_AGENT
@@ -95,12 +104,34 @@ teardown() {
   assert_output "auto"
 }
 
+@test "build fails if the proxy is unreachable, unless a version is set" {
+  set -eu -o pipefail
+  unset TELEPORT_VERSION
+  run ddev add-on get "${DIR}"
+  assert_success
+  run ddev dotenv set .ddev/.env.web --teleport-base=teleport.invalid
+  assert_success
+  run ddev restart -y
+  assert_failure
+  assert_output --partial "Could not read the Teleport version from teleport.invalid:443"
+
+  # Use an older release, so this can't pass by installing the latest one.
+  run ddev dotenv set .ddev/.env.web --teleport-version=18.8.1
+  assert_success
+  run ddev restart -y
+  assert_success
+  run ddev exec tsh version --client
+  assert_success
+  assert_output --partial "Teleport v18.8.1"
+}
+
 # bats test_tags=release
 @test "install from release" {
   set -eu -o pipefail
   echo "# ddev add-on get ${GITHUB_REPO} with project ${PROJNAME} in $(pwd)" >&3
   run ddev add-on get "${GITHUB_REPO}"
   assert_success
+  clear_teleport_base
   run ddev restart -y
   assert_success
   health_checks
