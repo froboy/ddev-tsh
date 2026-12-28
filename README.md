@@ -58,7 +58,7 @@ As always, after install or modifying any config, run:
 
 When the web image is built, the add-on asks your Teleport proxy (`TELEPORT_BASE` in `.ddev/.env.web`) for its version and installs the matching `tsh`. If no proxy is configured, it installs the latest GitHub release, which may not match your proxy.
 
-The version is only checked when the image is built. After your proxy is upgraded, rebuild the image:
+The version is only checked when the image is built, and `ddev tsh-login` warns you if the major versions no longer match. After your proxy is upgraded, rebuild the image:
 
 ```shell
  ddev utility rebuild

@@ -6,11 +6,11 @@
 
 # For local tests, install bats-core, bats-assert, bats-file, bats-support
 # And run this in the add-on root directory:
-#   bats ./tests/test.bats
+#   bats ./tests
 # To exclude release tests:
-#   bats ./tests/test.bats --filter-tags '!release'
+#   bats ./tests --filter-tags '!release'
 # For debugging:
-#   bats ./tests/test.bats --show-output-of-passing-tests --verbose-run --print-output-on-failure
+#   bats ./tests --show-output-of-passing-tests --verbose-run --print-output-on-failure
 
 setup() {
   set -eu -o pipefail
@@ -35,7 +35,9 @@ setup() {
   run ddev config --project-name="${PROJNAME}" --project-tld=ddev.site
 
   # Set environment variables for Bats
-  run ddev config global --web-environment-add="TELEPORT_USER=testuser"
+  # Set the user on the project, so the developer's global value is untouched.
+  run ddev config --web-environment-add="TELEPORT_USER=testuser"
+  assert_success
   run ddev dotenv set .ddev/.env.web --customer-name=test-customer
   run ddev dotenv set .ddev/.env.web --teleport-base=teleport.example.com
   run ddev dotenv set .ddev/.env.web --kube-cluster-base=test-kube-cluster

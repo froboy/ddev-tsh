@@ -1,5 +1,6 @@
 #!/usr/bin/expect -f
-# ddev-generated - drives `tsh login` with creds read from stdin (pw\notp\n).
+#ddev-generated
+# Drives `tsh login` with creds read from stdin (pw\notp\n).
 #   - env: TELEPORT_PROXY, TELEPORT_USER, TELEPORT_CLUSTER (already set in the web container)
 #   - stdin: two lines, pw then otp
 #   - exits with tsh's status
