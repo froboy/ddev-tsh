@@ -1,0 +1,9 @@
+#ddev-generated
+# web_environment only reaches the running container, so pass the values that
+# web-build/Dockerfile.tsh needs to the image build here.
+services:
+  web:
+    build:
+      args:
+        TELEPORT_PROXY: ${TELEPORT_BASE:+${TELEPORT_BASE}:443}
+        TELEPORT_VERSION: ${TELEPORT_VERSION:-}

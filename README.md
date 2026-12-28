@@ -54,6 +54,27 @@ As always, after install or modifying any config, run:
 
 ## Advanced Customization
 
+### Teleport client version
+
+When the web image is built, the add-on asks your Teleport proxy (`TELEPORT_BASE` in `.ddev/.env.web`) for its version and installs the matching `tsh`. If no proxy is configured, it installs the latest GitHub release, which may not match your proxy.
+
+The version is only checked when the image is built. After your proxy is upgraded, rebuild the image:
+
+```shell
+ ddev utility rebuild
+```
+
+On older DDEV versions without that command, use `ddev debug rebuild`.
+
+If a proxy is configured but can't be reached, the build fails. To build without contacting the proxy, for example when you are not connected to a required VPN, set the version yourself:
+
+```shell
+ ddev dotenv set .ddev/.env.web --teleport-version=18.11.10
+ ddev restart
+```
+
+To go back to matching the proxy, remove `TELEPORT_VERSION` from `.ddev/.env.web` and rebuild the image as above. A `TELEPORT_VERSION` exported in your host shell takes precedence over the one in `.ddev/.env.web`.
+
 ### SSH agent
 
 By default, this add-on sets `TELEPORT_ADD_KEYS_TO_AGENT=no`, so `tsh` does not load its keys into your SSH agent. Some agents, such as 1Password's, refuse new keys, which makes `tsh` fail with `failed to add one or more keys to the agent`. `tsh` still uses the keys in its own directory.

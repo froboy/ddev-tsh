@@ -2,8 +2,8 @@
 ## Install Teleport in the ddev web container.
 ## As per https://goteleport.com/docs/installation/linux/
 ##
-## When TELEPORT_PROXY is set, the client version is pinned to the proxy's
-## major.minor by asking the proxy's public /webapi/ping endpoint. This avoids
+## When TELEPORT_BASE is set, the client version is pinned to the proxy's
+## version by asking the proxy's public /webapi/ping endpoint. This avoids
 ## client/proxy skew bugs (e.g. 18.7.x client against an 18.6.x proxy caused
 ## `kubectl cp` stream corruption against EKS kube agents in our environment).
 
@@ -15,17 +15,37 @@ RUN apt-get update --allow-releaseinfo-change && apt-get install -y --no-install
 # Temporary switch to the ddev user to install utils in the userspace.
 USER $uid
 
-ARG TELEPORT_PROXY=${TELEPORT_PROXY}
+# Passed in by docker-compose.tsh.yaml; both are empty when not configured.
+ARG TELEPORT_PROXY=""
+ARG TELEPORT_VERSION=""
 
-RUN if [ -n "${TELEPORT_PROXY}" ]; then \
-  TELEPORT_VERSION="$(curl -fsSL --connect-timeout 5 "https://${TELEPORT_PROXY}/webapi/ping" | grep -o '"server_version":"[^"]*"' | cut -d'"' -f4)"; \
-  echo "Installing Teleport ${TELEPORT_VERSION} (matching proxy ${TELEPORT_PROXY})"; \
+# Without a proxy, the latest version is read from the redirect on GitHub's
+# release page. The GitHub API returns a 403 when its rate limit for the IP
+# address runs out, which is common on shared CI runners.
+RUN set -eu; \
+  version="${TELEPORT_VERSION#v}"; \
+  if [ -n "${version}" ]; then \
+    echo "Installing Teleport ${version} (set by TELEPORT_VERSION)"; \
+  elif [ -n "${TELEPORT_PROXY}" ]; then \
+    version="$(curl -fsSL --connect-timeout 5 --max-time 30 "https://${TELEPORT_PROXY}/webapi/ping" | grep -o '"server_version":"[^"]*"' | cut -d'"' -f4)" || true; \
+    if [ -z "${version}" ]; then \
+      echo "ERROR: Could not read the Teleport version from ${TELEPORT_PROXY}." >&2; \
+      echo "Check TELEPORT_BASE in .ddev/.env.web and your network or VPN connection, or set TELEPORT_VERSION in .ddev/.env.web to skip this check." >&2; \
+      exit 1; \
+    fi; \
+    echo "Installing Teleport ${version} (matching proxy ${TELEPORT_PROXY})"; \
   else \
-  TELEPORT_VERSION="$(curl -fsSL https://api.github.com/repos/gravitational/teleport/releases/latest | grep '\"tag_name\":' | sed -E 's/.*\"v?([0-9.]+)\".*/\1/')"; \
-  echo "Installing Teleport ${TELEPORT_VERSION} (latest; no proxy configured)"; \
-  fi \
-  && TELEPORT_EDITION="oss" \
-  && curl -fsSL https://cdn.teleport.dev/install.sh | bash -s "${TELEPORT_VERSION?}" "${TELEPORT_EDITION?}"
+    latest_url="$(curl -fsSLI --retry 3 --connect-timeout 5 --max-time 30 -o /dev/null -w '%{url_effective}' https://github.com/gravitational/teleport/releases/latest)" || true; \
+    version="$(echo "${latest_url}" | sed -nE 's#.*/releases/tag/v([0-9][^/]*)$#\1#p')"; \
+    if [ -z "${version}" ]; then \
+      echo "ERROR: Could not read the latest Teleport version from GitHub. Set TELEPORT_VERSION in .ddev/.env.web to skip this check." >&2; \
+      exit 1; \
+    fi; \
+    echo "WARNING: No Teleport proxy configured. Installing the latest GitHub release, ${version}, which may not match your proxy." >&2; \
+  fi; \
+  curl -fsSL https://cdn.teleport.dev/install.sh -o /tmp/teleport-install.sh; \
+  bash /tmp/teleport-install.sh "${version}" oss; \
+  rm -f /tmp/teleport-install.sh
 
 # Revert back to root to not affect other commands.
 USER root
