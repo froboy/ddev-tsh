@@ -9,6 +9,9 @@ web_environment:
   # These are used by tsh and tsh-login scripts.
   - TELEPORT_PROXY=${TELEPORT_BASE:-teleport.example.com}:443
   - TELEPORT_CLUSTER=${TELEPORT_BASE:-teleport.example.com}
+  # Some SSH agents, such as 1Password's, refuse new keys, which makes tsh fail.
+  # Set this to "auto" in .ddev/.env.web to load Teleport keys into the agent.
+  - TELEPORT_ADD_KEYS_TO_AGENT=${TELEPORT_ADD_KEYS_TO_AGENT:-no}
   # These are per-project and used in our own scripts.
   - KUBE_CLUSTER_DEV=stg-${KUBE_CLUSTER_BASE:-example-cluster}
   - KUBE_CLUSTER_STG=stg-${KUBE_CLUSTER_BASE:-example-cluster}
